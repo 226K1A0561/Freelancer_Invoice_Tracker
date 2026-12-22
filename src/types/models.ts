@@ -5,6 +5,8 @@ export interface Client {
   user_id: string;
   name: string;
   email: string | null;
+  phone: string | null;
+  address: string | null;
   created_at: string;
 }
 
@@ -35,7 +37,7 @@ export interface InvoiceDetail {
   due_date: string | null;
   created_at: string;
   client_id: string;
-  clients: { name: string; email: string | null } | null;
+    clients: { name: string; email: string | null; phone: string | null; address: string | null } | null;
   invoice_items: InvoiceItem[];
 }
 

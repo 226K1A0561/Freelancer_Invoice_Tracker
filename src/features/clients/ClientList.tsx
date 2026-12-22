@@ -25,7 +25,7 @@ export default function ClientList({ clients, onEdit, onDelete }: Props) {
         <tbody>
           {clients.map((client) => (
             <tr key={client.id}>
-              <td>{client.name}</td>
+              <td><span className="avatar">{client.name[0]}</span>{client.name}</td>
               <td className="muted">{client.email ?? '-'}</td>
               <td className="row row-end">
                 <button className="btn btn-ghost btn-small" onClick={() => onEdit(client)}>Edit</button>

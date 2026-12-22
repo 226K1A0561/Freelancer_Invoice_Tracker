@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import { applyTheme, getInitialTheme, type Theme } from '../lib/theme';
 
 export default function ThemeToggle() {
@@ -11,9 +12,9 @@ export default function ThemeToggle() {
   }
 
   return (
-    <button className="btn btn-ghost" onClick={toggle}
-      style={{ color: 'var(--color-sidebar-text)', justifyContent: 'flex-start' }}>
-      {theme === 'light' ? 'Dark mode' : 'Light mode'}
+    <button className="btn btn-ghost" onClick={toggle} title="Change theme">
+      {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+      <span className="label">{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
     </button>
   );
 }

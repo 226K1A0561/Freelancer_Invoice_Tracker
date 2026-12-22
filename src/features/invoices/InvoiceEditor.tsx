@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { formatCents, dollarsToCents, safeDollarsToCents } from '../../lib/money';
+import { formatBase, dollarsToCents, safeDollarsToCents, getRate, CURRENCIES } from '../../lib/money';
+import { DEFAULT_CURRENCY } from '../../lib/config';
 import type { Client } from '../../types/models';
 import { createInvoice } from './api';
 
-// Line items are stored as text while typing, and converted to cents on save.
 interface DraftItem {
   key: number;
   description: string;
@@ -12,44 +12,49 @@ interface DraftItem {
   price: string;
 }
 
-interface Props {
-  clients: Client[];
-}
-
 let nextKey = 1;
 const emptyItem = (): DraftItem => ({ key: nextKey++, description: '', quantity: '1', price: '' });
 
-export default function InvoiceEditor({ clients }: Props) {
+export default function InvoiceEditor({ clients }: { clients: Client[] }) {
   const navigate = useNavigate();
   const [clientId, setClientId] = useState(clients[0]?.id ?? '');
   const [dueDate, setDueDate] = useState('');
   const [items, setItems] = useState<DraftItem[]>([emptyItem()]);
+  const [currency, setCurrency] = useState({ code: DEFAULT_CURRENCY, rate: 1 });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const client = clients.find((c) => c.id === clientId);
 
-  // Live total shown while typing. Invalid rows count as zero until fixed.
-  const totalCents = items.reduce((sum, item) => {
-    const qty = Number(item.quantity) || 0;
-    return sum + qty * safeDollarsToCents(item.price);
-  }, 0);
+  // Converts a typed price into base-currency cents.
+  const toBaseCents = (cents: number) => Math.round(cents / currency.rate);
+
+  // Total in USD (what gets saved).
+  const totalCents = items.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 0) * toBaseCents(safeDollarsToCents(item.price)),
+    0
+  );
+
+  // Total in the currency you're typing prices in.
+  const enteredCents = items.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 0) * safeDollarsToCents(item.price),
+    0
+  );
+  const enteredTotal = new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.code })
+    .format(enteredCents / 100);
 
   function updateItem(key: number, patch: Partial<DraftItem>) {
     setItems((prev) => prev.map((item) => (item.key === key ? { ...item, ...patch } : item)));
   }
 
-  function removeItem(key: number) {
-    setItems((prev) => (prev.length > 1 ? prev.filter((item) => item.key !== key) : prev));
+  function changeCurrency(code: string) {
+    getRate(code)
+      .then((rate) => setCurrency({ code, rate }))
+      .catch((err: Error) => setError(err.message));
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-
-    if (!clientId) {
-      setError('Add a client before creating an invoice.');
-      return;
-    }
-
     try {
       const lineItems = items.map((item) => {
         const quantity = Number(item.quantity);
@@ -60,17 +65,13 @@ export default function InvoiceEditor({ clients }: Props) {
         return {
           description: item.description.trim(),
           quantity,
-          unit_price_cents: dollarsToCents(item.price),
+          unit_price_cents: toBaseCents(dollarsToCents(item.price)),
         };
       });
 
       setSaving(true);
-      const invoiceId = await createInvoice({
-        clientId,
-        dueDate: dueDate || null,
-        items: lineItems,
-      });
-      navigate(`/invoices/${invoiceId}`);
+      const id = await createInvoice({ clientId, dueDate: dueDate || null, items: lineItems });
+      navigate(`/invoices/${id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create the invoice.');
     } finally {
@@ -80,24 +81,28 @@ export default function InvoiceEditor({ clients }: Props) {
 
   return (
     <form className="stack" onSubmit={handleSubmit}>
-      <div className="card stack">
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="client">Client</label>
-            <select id="client" className="select" value={clientId}
-              onChange={(e) => setClientId(e.target.value)}>
-              {clients.map((client) => (
-                <option key={client.id} value={client.id}>{client.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="due">Due date</label>
-            <input id="due" type="date" className="input" value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)} />
-          </div>
-        </div>
+      <div className="card form-grid">
+        <label className="field">Client
+          <select className="select" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+            {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <label className="field">Due date
+          <input type="date" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        </label>
+        <label className="field">Price currency
+          <select className="select" value={currency.code} onChange={(e) => changeCurrency(e.target.value)}>
+            {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
       </div>
+
+      {client && (
+        <div className="card">
+          <h2>Bill to</h2>
+          {client.name}<br />{client.address}<br />{client.email} · {client.phone}
+        </div>
+      )}
 
       <div className="card stack">
         <h2>Line items</h2>
@@ -107,7 +112,7 @@ export default function InvoiceEditor({ clients }: Props) {
               <tr>
                 <th>Description</th>
                 <th style={{ width: 90 }}>Qty</th>
-                <th style={{ width: 140 }}>Unit price</th>
+                <th style={{ width: 160 }}>Unit price ({currency.code})</th>
                 <th aria-label="Remove" />
               </tr>
             </thead>
@@ -128,7 +133,8 @@ export default function InvoiceEditor({ clients }: Props) {
                   </td>
                   <td>
                     <button type="button" className="btn btn-ghost btn-small btn-danger"
-                      onClick={() => removeItem(item.key)} disabled={items.length === 1}>
+                      disabled={items.length === 1}
+                      onClick={() => setItems((prev) => prev.filter((i) => i.key !== item.key))}>
                       Remove
                     </button>
                   </td>
@@ -137,28 +143,25 @@ export default function InvoiceEditor({ clients }: Props) {
             </tbody>
           </table>
         </div>
-
         <div>
           <button type="button" className="btn" onClick={() => setItems((p) => [...p, emptyItem()])}>
             Add line item
           </button>
         </div>
-
-        <div className="totals">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <span className="muted">Total</span>
-            <span className="grand">{formatCents(totalCents)}</span>
-          </div>
+        <div className="row row-end">
+          <span className="muted">Total ({currency.code})</span>
+          <strong>{enteredTotal}</strong>
+          {currency.code !== DEFAULT_CURRENCY && (
+            <span className="muted">≈ {formatBase(totalCents)}</span>
+          )}
         </div>
       </div>
 
       {error && <p className="error">{error}</p>}
 
       <div className="row row-end">
-        <button type="button" className="btn btn-ghost" onClick={() => navigate('/invoices')}>
-          Cancel
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={saving || clients.length === 0}>
+        <button type="button" className="btn btn-ghost" onClick={() => navigate('/invoices')}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
           {saving ? 'Creating...' : 'Create invoice'}
         </button>
       </div>

@@ -37,7 +37,7 @@ export default function InvoiceList({ invoices, statusFilter }: Props) {
               <td>
                 <Link to={`/invoices/${invoice.id}`}>#{invoice.invoice_number}</Link>
               </td>
-              <td>{invoice.clients?.name ?? 'Unknown client'}</td>
+             <td><span className="avatar">{invoice.clients?.name?.[0]}</span>{invoice.clients?.name ?? 'Unknown client'}</td>
               <td className="muted">{invoice.due_date ?? '-'}</td>
               <td><StatusBadge status={invoice.status} /></td>
               <td className="num">{formatCents(invoice.total_cents)}</td>
