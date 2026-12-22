@@ -21,13 +21,22 @@ begin
   -- act as Alice
   perform set_config('request.jwt.claim.sub', alice, true),
           set_config('request.jwt.claims', json_build_object('sub', alice, 'role', 'authenticated')::text, true);
-  insert into clients(name) values ('RLS test client') returning id into c;
+  insert into clients(name, email, address, phone) values ('RLS test client', 'c@test.com', 'Test street', '9000000000') returning id into c;
   inv := create_invoice(c, null,
     '[{"description":"A","quantity":2,"unit_price_cents":12550},
       {"description":"B","quantity":1,"unit_price_cents":4000}]');
   if (select total_cents from invoice_totals where invoice_id = inv) <> 29100 then
     raise exception 'FAIL: total is wrong';
   end if;
+
+  if (select bill_to_email from invoices where id = inv) <> 'c@test.com' then
+    raise exception 'FAIL: billing details not filled';
+  end if;
+  begin
+    insert into clients(name) values ('No details');
+    raise exception 'FAIL: client saved without details';
+  exception when check_violation then null;
+  end;
 
   -- act as Bob
   perform set_config('request.jwt.claim.sub', bob, true),
@@ -46,7 +55,7 @@ begin
     raise exception 'FAIL: Bob used Alice''s client';
   exception when insufficient_privilege then null;
   end;
-  insert into clients(name) values ('Bob test client') returning id into bc;
+  insert into clients(name, email, address, phone) values ('Bob test client', 'b@test.com', 'Test street', '9000000001') returning id into bc;
   begin
     insert into invoices(client_id, invoice_number, status) values (bc, 999998, 'paid');
     raise exception 'FAIL: invoice created as paid';
