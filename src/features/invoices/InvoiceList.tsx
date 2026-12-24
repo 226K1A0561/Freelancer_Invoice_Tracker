@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import type { InvoiceStatus } from '../../lib/config';
-import { formatMoney } from '../../lib/format';
+import { showMoney } from '../../lib/display';
 import type { InvoiceSummary } from '../../types/models';
 import StatusBadge from '../../components/StatusBadge';
 import EmptyState from '../../components/EmptyState';
@@ -20,13 +20,10 @@ export default function InvoiceList({ invoices, statusFilter }: { invoices: Invo
           {visible.map((i) => (
             <tr key={i.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/invoices/${i.id}`)}>
               <td>#{i.invoice_number}</td>
-              <td>
-                <span className="avatar">{i.clients?.name?.[0]}</span>
-                <Link to={`/invoices/${i.id}`}>{i.clients?.name}</Link>
-              </td>
+              <td><span className="avatar">{i.clients?.name?.[0]}</span><Link to={`/invoices/${i.id}`}>{i.clients?.name}</Link></td>
               <td className="muted">{i.due_date ?? '-'}</td>
               <td><StatusBadge status={i.status} /></td>
-              <td className="num">{formatMoney(i.total_cents, i.currency)}</td>
+              <td className="num">{showMoney(i.total_cents, i.currency)}</td>
             </tr>
           ))}
         </tbody>
