@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { FileText, Users, UserRound, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { APP_NAME } from '../lib/config';
+import { DISPLAY_CURRENCIES, displayCurrency, changeDisplayCurrency } from '../lib/display';
 import { useAuth } from '../auth/AuthContext';
 import ThemeToggle from './ThemeToggle';
 
@@ -36,6 +37,12 @@ export default function AppLayout() {
           ))}
         </nav>
         <div className="sidebar-footer">
+          <label className="label credit">Show amounts in
+            <select className="select" value={displayCurrency} onChange={(e) => changeDisplayCurrency(e.target.value)}>
+              {DISPLAY_CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+          <a className="label credit" href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates by Exchange Rate API</a>
           <ThemeToggle />
           <span className="label credit">{user?.email}</span>
           <button className="btn btn-ghost" title="Sign out"
