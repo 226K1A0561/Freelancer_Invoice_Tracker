@@ -15,7 +15,9 @@ export async function fetchClients(): Promise<Client[]> {
 export async function saveClient(input: {
   id?: string;
   name: string;
-  email: string | null;
+  email: string;
+  phone: string;
+  address: string;
 }): Promise<void> {
   const { id, ...fields } = input;
 

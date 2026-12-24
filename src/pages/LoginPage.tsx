@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { APP_NAME } from '../lib/config';
 import { useAuth } from '../auth/AuthContext';
@@ -11,16 +11,15 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  // Already logged in: skip this page.
   if (user) return <Navigate to="/invoices" replace />;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    setNotice(null);
+    setError('');
+    setNotice('');
     setBusy(true);
 
     const result = mode === 'signin'
@@ -28,11 +27,7 @@ export default function LoginPage() {
       : await supabase.auth.signUp({ email, password });
 
     setBusy(false);
-
-    if (result.error) {
-      setError(result.error.message);
-      return;
-    }
+    if (result.error) return setError(result.error.message);
     if (mode === 'signup' && !result.data.session) {
       setNotice('Account created. Check your email to confirm, then sign in.');
     }
@@ -41,29 +36,26 @@ export default function LoginPage() {
   return (
     <div className="auth-wrap">
       <div className="card auth-card stack">
+        <Link to="/">← Back to home</Link>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h1>{APP_NAME}</h1>
           <ThemeToggle />
         </div>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted">
           {mode === 'signin' ? 'Sign in to manage your invoices.' : 'Create an account to get started.'}
         </p>
 
         <form className="stack" onSubmit={handleSubmit}>
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input id="email" type="email" className="input" required value={email}
+          <label className="field">Email
+            <input type="email" className="input" required value={email}
               onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input id="password" type="password" className="input" required minLength={6} value={password}
+          </label>
+          <label className="field">Password
+            <input type="password" className="input" required minLength={6} value={password}
               onChange={(e) => setPassword(e.target.value)} />
-          </div>
-
+          </label>
           {error && <p className="error">{error}</p>}
           {notice && <p className="muted">{notice}</p>}
-
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? 'Please wait...' : mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>
